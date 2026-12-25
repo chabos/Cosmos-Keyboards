@@ -32,7 +32,7 @@ export function resolve(specifier, context, defaultResolver) {
     specifier = url.endsWith('.json') ? url : `${url}.js`
   } else if (
     !specifier.endsWith('.ts') && !specifier.endsWith('.js')
-    && !specifier.endsWith('.cjs')
+    && !specifier.endsWith('.cjs') && !specifier.endsWith('.mjs')
     && (specifier.includes('three/') || specifier.includes('./'))
     && (!specifier.endsWith('?url'))
   ) {
