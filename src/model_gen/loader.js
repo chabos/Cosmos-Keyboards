@@ -33,6 +33,7 @@ export function resolve(specifier, context, defaultResolver) {
   } else if (
     !specifier.endsWith('.ts') && !specifier.endsWith('.js')
     && !specifier.endsWith('.cjs') && !specifier.endsWith('.mjs')
+    && !specifier.endsWith('.json')
     && (specifier.includes('three/') || specifier.includes('./'))
     && (!specifier.endsWith('?url'))
   ) {
