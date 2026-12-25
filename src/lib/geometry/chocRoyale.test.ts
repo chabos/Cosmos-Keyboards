@@ -6,6 +6,7 @@ import {
   chocRoyaleCornerBoxes,
   chocRoyalePlateBoxes,
   chocRoyaleRootBoxes,
+  chocRoyaleWallOverhang,
   DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT,
   DEFAULT_CHOC_ROYALE_CORNER_THICKNESS,
   DEFAULT_CHOC_ROYALE_PCB_CLEARANCE,
@@ -118,5 +119,22 @@ describe('Choc Royale geometry', () => {
       expect(c.zMax).toBeCloseTo(-2.2, 6)
       expect(c.zMin).toBeCloseTo(-3.8, 6)
     }
+  })
+
+  test('computes per-side outer wall overhang for North and South LED', () => {
+    const north = chocRoyaleWallOverhang({ led: 'North LED' })
+    expect(north.xNeg).toBeCloseTo(2.45, 6)
+    expect(north.xPos).toBeCloseTo(1.65, 6)
+    expect(north.yNeg).toBeCloseTo(2.15, 6)
+    expect(north.yPos).toBeCloseTo(2.15, 6)
+
+    const south = chocRoyaleWallOverhang({ led: 'South LED' })
+    expect(south.xNeg).toBeCloseTo(1.65, 6)
+    expect(south.xPos).toBeCloseTo(2.45, 6)
+    expect(south.yNeg).toBeCloseTo(2.15, 6)
+    expect(south.yPos).toBeCloseTo(2.15, 6)
+
+    expect(chocRoyaleWallOverhang({ cornerThickness: 0 })).toEqual({ xNeg: 0, xPos: 0, yNeg: 0, yPos: 0 })
+    expect(chocRoyaleWallOverhang({ cornerExtraHeight: -2 })).toEqual({ xNeg: 0, xPos: 0, yNeg: 0, yPos: 0 })
   })
 })

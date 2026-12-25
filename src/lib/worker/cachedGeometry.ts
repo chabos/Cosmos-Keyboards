@@ -1,3 +1,4 @@
+import { chocRoyaleWallOverhang } from '$lib/geometry/chocRoyale'
 import { Memoize } from 'typescript-memoize'
 import type { BasicShell, BlockShell, Cuttleform, SpecificCuttleform, TiltShell } from './config'
 import {
@@ -15,6 +16,7 @@ import {
   keyHolesTrsfs,
   keyHolesTrsfs2D,
   type LabeledBoardInd,
+  offsetAxisLerp,
   originForConnector,
   plateArtOrigin,
   positionsImplMap,
@@ -30,6 +32,121 @@ import {
 import { flipAllTriangles, shiftWalls } from './geometry.thickWebs'
 import Trsf from './modeling/transformation'
 import { Vector } from './modeling/transformation'
+
+function computeChocRoyaleBoundaryShifts(
+  c: Cuttleform,
+  boundary: number[],
+  allPts: { trsf: Trsf; key: Cuttleform['keys'][number] }[],
+  keyCriticalPoints: Trsf[][],
+  keyHolesTrsfs: Trsf[],
+): Map<number, Vector> {
+  const shifts = new Map<number, Vector>()
+  if (!c.keys.some(k => k.type === 'choc-royale')) return shifts
+
+  const n = boundary.length
+  const keyIndexByPt = new Map<number, number>()
+  let offset = 0
+  for (let ki = 0; ki < c.keys.length; ki++) {
+    const count = keyCriticalPoints[ki].length
+    for (let j = 0; j < count; j++) {
+      keyIndexByPt.set(offset + j, ki)
+    }
+    offset += count
+  }
+
+  for (let i = 0; i < n; i++) {
+    const pt = boundary[i]
+    const keyInfo = allPts[pt]
+    if (!keyInfo || keyInfo.key.type !== 'choc-royale') continue
+    const keyIdx = keyIndexByPt.get(pt)
+    if (keyIdx === undefined) continue
+    const hole = keyHolesTrsfs[keyIdx]
+    const overhang = chocRoyaleWallOverhang({ led: keyInfo.key.variant?.led, ...(keyInfo.key as any) })
+    if (!overhang.xNeg && !overhang.xPos && !overhang.yNeg && !overhang.yPos) continue
+
+    const prevPt = boundary[(i - 1 + n) % n]
+    const nextPt = boundary[(i + 1) % n]
+    const keyZ = hole.axis(0, 0, 1)
+    const inv = hole.inverted()
+
+    const outPrev = inv.axis(...offsetAxisLerp(allPts[prevPt].trsf, keyInfo.trsf, allPts[nextPt].trsf, keyZ, 0).xyz())
+    const outNext = inv.axis(...offsetAxisLerp(allPts[prevPt].trsf, keyInfo.trsf, allPts[nextPt].trsf, keyZ, 1).xyz())
+
+    const ptLocal = inv.axis(...keyInfo.trsf.origin().sub(hole.origin()).xyz())
+    const cornerSignX = ptLocal.x < 0 ? -1 : 1
+    const cornerSignY = ptLocal.y < 0 ? -1 : 1
+
+    let dx = 0
+    let dy = 0
+    if (cornerSignX < 0 && (outPrev.x < -0.3 || outNext.x < -0.3)) dx = -overhang.xNeg
+    else if (cornerSignX > 0 && (outPrev.x > 0.3 || outNext.x > 0.3)) dx = overhang.xPos
+    if (cornerSignY < 0 && (outPrev.y < -0.3 || outNext.y < -0.3)) dy = -overhang.yNeg
+    else if (cornerSignY > 0 && (outPrev.y > 0.3 || outNext.y > 0.3)) dy = overhang.yPos
+
+    if (dx !== 0 || dy !== 0) {
+      shifts.set(pt, hole.axis(dx, dy, 0))
+    }
+  }
+  return shifts
+}
+
+function applyBoundarySkirt(
+  reinf: ReturnType<typeof reinforceTriangles>,
+  boundary: number[],
+  shifts: Map<number, Vector>,
+) {
+  if (!shifts.size) return reinf
+
+  const allPts = [...reinf.allPts]
+  const triangles = [...reinf.triangles]
+  const thickness = [...reinf.thickness]
+  const origIdxByPt = new Map<number, number>()
+
+  for (const [pt, shift] of shifts) {
+    if (pt >= allPts.length) continue
+    const origIdx = allPts.length
+    allPts.push(allPts[pt].clone())
+    allPts[pt] = allPts[pt].translated(shift.xyz())
+    origIdxByPt.set(pt, origIdx)
+  }
+
+  for (let t = 0; t < triangles.length; t++) {
+    const [a, b, c] = triangles[t]
+    triangles[t] = [
+      origIdxByPt.get(a) ?? a,
+      origIdxByPt.get(b) ?? b,
+      origIdxByPt.get(c) ?? c,
+    ]
+  }
+
+  const n = boundary.length
+  for (let i = 0; i < n; i++) {
+    const u = boundary[i]
+    const v = boundary[(i + 1) % n]
+    const origU = origIdxByPt.get(u)
+    const origV = origIdxByPt.get(v)
+    if (origU === undefined && origV === undefined) continue
+    if (origU !== undefined && origV !== undefined) {
+      triangles.push([v, u, origU])
+      thickness.push({ thickness: -1 })
+      triangles.push([v, origU, origV])
+      thickness.push({ thickness: -1 })
+    } else if (origU !== undefined) {
+      triangles.push([v, u, origU])
+      thickness.push({ thickness: -1 })
+    } else if (origV !== undefined) {
+      triangles.push([v, u, origV])
+      thickness.push({ thickness: -1 })
+    }
+  }
+
+  return {
+    ...reinf,
+    allPts,
+    triangles,
+    thickness,
+  }
+}
 
 export class BaseGeometry<C extends Cuttleform = SpecificCuttleform<BasicShell>> {
   constructor(public c: C) {}
@@ -62,10 +179,22 @@ export class BaseGeometry<C extends Cuttleform = SpecificCuttleform<BasicShell>>
     return new Vector(0, 1, 0).addScaledVector(this.worldZ, -this.worldZ.y).normalize()
       .addScaledVector(this.worldX, -this.worldX.y).normalize()
   }
-  protected allWallCriticalPointsBottomZ(bottomZ = 0, wallOffset = 0) {
+  @Memoize()
+  protected get chocRoyaleBoundaryShifts() {
     const allPts = flattenKeyCriticalPoints(this.c, this.allKeyCriticalPoints, this.keyHolesTrsfs)
-
+    const { boundary } = this.solveTriangularization
+    return computeChocRoyaleBoundaryShifts(this.c, boundary, allPts, this.allKeyCriticalPoints, this.keyHolesTrsfs)
+  }
+  protected allWallCriticalPointsBottomZ(bottomZ = 0, wallOffset = 0) {
+    const basePts = flattenKeyCriticalPoints(this.c, this.allKeyCriticalPoints, this.keyHolesTrsfs)
     const { boundary: b, removedTriangles } = this.solveTriangularization
+    const shifts = this.chocRoyaleBoundaryShifts
+    const allPts = shifts.size
+      ? basePts.map((p, idx) => {
+        const s = shifts.get(idx)
+        return s ? { ...p, trsf: p.trsf.translated(s.xyz()) } : p
+      })
+      : basePts
     return b.map((pt, i) => {
       const prevPt = b[(i - 1 + b.length) % b.length]
       const nextPt = b[(i + 1) % b.length]
@@ -87,8 +216,18 @@ export class BaseGeometry<C extends Cuttleform = SpecificCuttleform<BasicShell>>
     const topCPts = this.allKeyCriticalPoints
     const botCPts = topCPts.map((pts, i) => pts.map(t => t.pretranslated(0, 0, -webThickness(this.c, this.c.keys[i]))))
     const triangles = flipAllTriangles(this.solveTriangularization.triangles, topCPts.flat())
-    const topReinf = reinforceTriangles(this.c, this, triangles, topCPts, this.worldZ, this.bottomZ, true, walls)
-    const botReinf = reinforceTriangles(this.c, this, triangles, botCPts, this.worldZ, this.bottomZ, false, walls)
+    const { boundary } = this.solveTriangularization
+    const shifts = this.chocRoyaleBoundaryShifts
+    const topReinf = applyBoundarySkirt(
+      reinforceTriangles(this.c, this, triangles, topCPts, this.worldZ, this.bottomZ, true, walls),
+      boundary,
+      shifts,
+    )
+    const botReinf = applyBoundarySkirt(
+      reinforceTriangles(this.c, this, triangles, botCPts, this.worldZ, this.bottomZ, false, walls),
+      boundary,
+      shifts,
+    )
     return { topReinf, botReinf, topCPts, botCPts }
   }
 

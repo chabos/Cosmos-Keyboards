@@ -286,7 +286,8 @@ export function webSolid(c: Cuttleform, geo: Geometry) {
       for (let j = 0; j < poly.length; j++) {
         const a = i + j
         const b = i + ((j + 1) % poly.length)
-        if (triangleMap[a] && triangleMap[a][b]) {
+        const isShiftedChocRoyaleWall = key.type === 'choc-royale' && topSplines[a]?.[b] && (topReinf.allPts[a] !== topPts[a] || topReinf.allPts[b] !== topPts[b])
+        if ((triangleMap[a] && triangleMap[a][b]) || isShiftedChocRoyaleWall) {
           surface.addQuad(botPts[a], botPts[b], topPts[b], topPts[a])
         }
       }

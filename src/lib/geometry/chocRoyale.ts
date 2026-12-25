@@ -169,6 +169,19 @@ export function chocRoyaleAllBoxes(p?: ChocRoyaleParams): AxisBox[] {
   return [...chocRoyalePlateBoxes(p), ...chocRoyaleRootBoxes(p), ...chocRoyaleCornerBoxes(p)]
 }
 
+export function chocRoyaleWallOverhang(p?: ChocRoyaleParams) {
+  const b = chocRoyaleBounds(p)
+  if (b.cornerThickness <= 0 || b.cornerHeight <= 0) {
+    return { xNeg: 0, xPos: 0, yNeg: 0, yPos: 0 }
+  }
+  return {
+    xNeg: Math.max(0, -b.outerXMin - b.halfW),
+    xPos: Math.max(0, b.outerXMax - b.halfW),
+    yNeg: Math.max(0, -b.outerYMin - b.halfL),
+    yPos: Math.max(0, b.outerYMax - b.halfL),
+  }
+}
+
 export function chocRoyaleCacheSuffix(p?: ChocRoyaleParams): string {
   const r = resolveChocRoyaleParams(p)
   return `-${r.cornerThickness}x${r.cornerExtraHeight}x${r.pcbClearance}`
