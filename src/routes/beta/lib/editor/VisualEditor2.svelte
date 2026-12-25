@@ -713,6 +713,26 @@
       </Select>
     </Field>
   {/each}
+  {#if $protoConfig.partType.type == 'choc-royale'}
+    <Field
+      name="Corner Thickness"
+      help="Thickness of the 4 PCB alignment corners on the underside of the socket"
+    >
+      <DecimalInput divisor={100} bind:value={$protoConfig.chocRoyaleCornerThickness} units="mm" />
+    </Field>
+    <Field
+      name="Corner Extra Height"
+      help="How much taller the alignment corners are than the 1.6mm PCB"
+    >
+      <DecimalInput divisor={100} bind:value={$protoConfig.chocRoyaleCornerExtraHeight} units="mm" />
+    </Field>
+    <Field
+      name="PCB Clearance"
+      help="Per-side clearance around the PCB so it can slot into the 4 corners"
+    >
+      <DecimalInput divisor={100} bind:value={$protoConfig.chocRoyalePcbClearance} units="mm" />
+    </Field>
+  {/if}
   {#if !basic}
     <Field
       name="Horizontal (X) Spacing"
@@ -783,6 +803,17 @@
       <p>
         This variant requires Kailh Choc hotswap sockets and a well-tuned 3D printer. You'll need to glue
         the sockets in place.
+      </p>
+    </InfoBox>
+  {:else if $protoConfig.partType.type == 'choc-royale'}
+    <InfoBox>
+      <p>
+        This variant aligns the <a
+          class="text-pink-600 underline"
+          href="https://github.com/WainingForests/Universal-Toe-Beans"
+          >Universal Toe Beans MX Choc Royale PCB</a
+        > (17.4 × 16.6 mm) under a Choc V1 switch with 4 underside corners. Adjust corner thickness, extra
+        height, and PCB clearance above, or override them per key in the 3D editor.
       </p>
     </InfoBox>
   {:else if $protoConfig.partType.type == 'niz'}

@@ -76,6 +76,9 @@ message KeyboardExtra {
   optional uint32 foot_height = 24;
   optional uint32 plate_art = 22;
   optional int32 connector_center_index = 23;
+  optional int32 choc_royale_corner_thickness = 25;
+  optional int32 choc_royale_corner_extra_height = 26;
+  optional int32 choc_royale_pcb_clearance = 27;
 }
 
 message Curvature {
@@ -117,4 +120,7 @@ message Key {
   optional uint32 margin_x = 16;
   optional uint32 margin_y = 17;
   optional uint32 size_c = 18;
+  optional sint32 corner_thickness = 19;
+  optional sint32 corner_extra_height = 20;
+  optional sint32 pcb_clearance = 21;
 }

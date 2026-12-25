@@ -1,5 +1,6 @@
 import type { CuttleBlankKey, TrackballVariant, TrackpadCirqueVariant, TrackpadProcyonVariant } from '$target/cosmosStructs'
 import type { CuttleKey } from '../worker/config'
+import { CHOC_ROYALE_HOTSWAP_THICKNESS, CHOC_ROYALE_PCB_THICKNESS, chocRoyaleBounds } from './chocRoyale'
 
 const MX_BOTTOM = box(14, 14, 8.5)
 const CHOC_BOTTOM = box(12, 12, 5.2)
@@ -328,6 +329,54 @@ export const PART_INFO: Record<CuttleKey['type'], PartInfo> = {
     },
     numPins: { matrix: 1 },
     description: 'Uses the <a href="https://github.com/mmccoyd/hillside_amoeba_choc14">Amoeba PCB created for the Hillside Dactyl</a>. Supports hotswap with Mill-Max sockets.',
+    icon: 'choc',
+    bomIcon: 'switch',
+  },
+  'choc-royale': {
+    partName: 'Choc V1 + Choc Royale PCBs',
+    bomName: () => 'Kailh Choc V1 Switch',
+    category: 'Sockets',
+    stepFile: '/target/key-choc-royale.step',
+    partOverride: CHOC_PART,
+    singlePartForVariants: true,
+    socketSize: (v: Variant, k?: CuttleKey) => {
+      const b = chocRoyaleBounds({ led: v?.led, ...(k as any) })
+      return [b.width, b.length, b.plateThickness] as PartSize
+    },
+    partBottom: (v: Variant, k?: CuttleKey) => {
+      const b = chocRoyaleBounds({ led: v?.led, ...(k as any) })
+      const pcbZ = -(b.plateThickness + CHOC_ROYALE_PCB_THICKNESS + CHOC_ROYALE_HOTSWAP_THICKNESS)
+      const cornerZ = -(b.plateThickness + b.cornerHeight)
+      const bottoms: [number, number, number][][] = [
+        CHOC_BOTTOM,
+        [[b.pcbXMin, b.pcbYMin, pcbZ], [b.pcbXMax, b.pcbYMin, pcbZ], [b.pcbXMax, b.pcbYMax, pcbZ], [b.pcbXMin, b.pcbYMax, pcbZ]],
+      ]
+      if (b.cornerThickness > 0 && b.cornerHeight > 0) {
+        bottoms.push([
+          [b.outerXMin, b.outerYMin, cornerZ],
+          [b.outerXMax, b.outerYMin, cornerZ],
+          [b.outerXMax, b.outerYMax, cornerZ],
+          [b.outerXMin, b.outerYMax, cornerZ],
+        ])
+      }
+      return bottoms
+    },
+    keycap: 'choc',
+    extraBomItems: () => ({
+      'xdiodes-pcb': { item: '1N4007WS / 1N4148 Diode (SOD-323 or 0805)', icon: 'diode', count: 1 },
+      pcb: { item: 'MX Choc Royale PCB', icon: 'pcb', count: 1 },
+      'pcb-hotswap': { item: 'Kailh Choc Hotswap Socket', icon: 'hotswap', count: 1 },
+      'pcb-led': { item: 'SK6812MINI-E LED (Optional)', icon: 'led', count: 1 },
+    }),
+    variants: {
+      led: ['North LED', 'South LED'],
+    },
+    encodeVariant: makeEncodeVariant('choc-royale', { led: 2 }),
+    decodeVariant: makeDecodeVariant('choc-royale', { led: 2 }),
+    numPins: () => ({ matrix: 1 }),
+    flipPart: (v: Variant) => v.led == 'South LED',
+    description:
+      'A Choc V1 socket with configurable underside alignment corners for the open-source <a href="https://github.com/WainingForests/Universal-Toe-Beans">Universal Toe Beans MX Choc Royale PCB</a>, supporting Kailh Choc hotswap sockets, diodes, and per-key RGB LEDs.',
     icon: 'choc',
     bomIcon: 'switch',
   },
@@ -862,7 +911,7 @@ type PartInfoNonVariant = {
 type PartInfoVariant = {
   bomName: (v: Variant) => string
   socketSize: (v: Variant, k: CuttleKey) => ShortcutPartSize
-  partBottom: (v: Variant) => [number, number, number][][]
+  partBottom: (v: Variant, k?: CuttleKey) => [number, number, number][][]
   variants: Record<string, string[]>
   decodeVariant: (n: number) => Variant
   encodeVariant: (v: Variant) => number
@@ -931,7 +980,7 @@ export function socketHeight(k: CuttleKey): number {
 }
 export function partBottom(k: CuttleKey): [number, number, number][][] {
   const info = PART_INFO[k.type]
-  if ('variants' in info) return info.partBottom(k.variant!)
+  if ('variants' in info) return info.partBottom(k.variant!, k)
   return info.partBottom
 }
 export function bomName(k: CuttleKey): string {

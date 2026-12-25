@@ -2,6 +2,7 @@
  * Like socketsLoader in the worker/ direcotry, but returns meshes instead of parts.
  */
 
+import { chocRoyaleAllBoxes, chocRoyaleCacheSuffix } from '$lib/geometry/chocRoyale'
 import { socketSize, variantURL } from '$lib/geometry/socketsParts'
 import masses from '$target/part-masses.json'
 import { BoxGeometry, BufferAttribute, BufferGeometry, InterleavedBufferAttribute } from 'three'
@@ -75,6 +76,21 @@ const keyCacher = makeAsyncCacher(async (key: CuttleKey) => {
       mass: width * height * depth,
     }
   }
+  if (key.type == 'choc-royale') {
+    const boxes = chocRoyaleAllBoxes({ led: key.variant?.led, ...key })
+    let mass = 0
+    const geos = boxes.map(b => {
+      const w = b.xMax - b.xMin
+      const l = b.yMax - b.yMin
+      const h = b.zMax - b.zMin
+      mass += w * l * h
+      return boxGeo(w, l, h).translate((b.xMin + b.xMax) / 2, (b.yMin + b.yMax) / 2, (b.zMin + b.zMax) / 2)
+    })
+    return {
+      mesh: mergeBufferGeometries(geos),
+      mass,
+    }
+  }
   return {
     mesh: await loadGLTF('/target/socket-' + key.type + variantURL(key) + '.glb'),
     mass: masses[key.type as keyof typeof masses] || 0,
@@ -84,6 +100,7 @@ const keyCacher = makeAsyncCacher(async (key: CuttleKey) => {
 const extendedKeyCacher = makeAsyncCacher(async (key: CuttleKey) => {
   let cacheKey = key.type + variantURL(key)
   if (key.type == 'blank') cacheKey += `-${key.size?.width}x${key.size?.height}x${key.size?.depth}`
+  if (key.type == 'choc-royale') cacheKey += chocRoyaleCacheSuffix({ led: key.variant?.led, ...key })
   return extendPlate(await keyCacher(cacheKey, key), key)
 })
 
@@ -118,6 +135,7 @@ function extendPlate(plate: Mesh, key: CuttleKey) {
 async function keyHole(key: CuttleKey, trsf: Trsf) {
   let cacheKey = key.type + ':' + key.aspect + variantURL(key)
   if (key.type == 'blank') cacheKey += `-${key.size?.width}x${key.size?.height}x${key.size?.depth}`
+  if (key.type == 'choc-royale') cacheKey += chocRoyaleCacheSuffix({ led: key.variant?.led, ...key })
   const model = await extendedKeyCacher(cacheKey, key)
   return {
     flip: true,

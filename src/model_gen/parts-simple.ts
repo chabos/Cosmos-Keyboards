@@ -58,6 +58,18 @@ function AmoebaChoc() {
   return sketcher.close().extrude(1.2)
 }
 
+function ChocRoyalePCB() {
+  const points: Point[] = [
+    [-9.1, 8.3],
+    [8.3, 8.3],
+    [8.3, -8.3],
+    [-9.1, -8.3],
+  ]
+  const sketcher = new Sketcher('XY', -3.8).movePointerTo(points[0])
+  points.slice(1).forEach(p => sketcher.lineTo(p))
+  return sketcher.close().extrude(1.6)
+}
+
 function genPCB(id: string, fn: () => Shape3D) {
   return async () => {
     const model = fn()
@@ -87,6 +99,7 @@ async function genKeys() {
   pool.add('Plum Twist', genPCB('plum-twist', PlumTwist))
   pool.add('Plum Twist Socket', genPart('socket-mx-plum', 'socket-mx-plum-simple.stl'))
   pool.add('Choc Amoeba', genPCB('choc-amoeba', AmoebaChoc))
+  pool.add('Choc Royale PCB', genPCB('choc-royale-pcb', ChocRoyalePCB))
   pool.add('MX', genPart('mx', 'switch-mx-simple.stl'))
   pool.add('MX Hotswap', genPart('mx-hotswap', 'switch-mx-hotswap-simple.stl'))
   pool.add('MX Pumpkin', genPart('mx-pumpkin', 'switch-mx-pumpkin-simple.stl'))

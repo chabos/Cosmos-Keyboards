@@ -165,6 +165,57 @@ test('Complex keys', () => {
   expect(decoded).toMatchObject(cosmosConf)
 })
 
+test('Choc Royale global settings and per-key overrides round-trip including zeros', () => {
+  const config = cuttleConf(defaultConfig.options as any)
+  const cosmosConf = toCosmosConfig(config, 'right', true)
+  cosmosConf.wristRestPosition = 0n
+  cosmosConf.partType = { type: 'choc-royale', aspect: 1, variant: 0 }
+  cosmosConf.profile = 'choc'
+  cosmosConf.chocRoyaleCornerThickness = 2.5
+  cosmosConf.chocRoyaleCornerExtraHeight = 0.75
+  cosmosConf.chocRoyalePcbClearance = 0.15
+
+  const firstKey = cosmosConf.clusters[0].clusters[0].keys[0]
+  firstKey.cornerThickness = 1.25
+  firstKey.cornerExtraHeight = 0
+  firstKey.pcbClearance = 0
+
+  const secondKey = cosmosConf.clusters[0].clusters[0].keys[1]
+  secondKey.cornerThickness = undefined
+  secondKey.cornerExtraHeight = undefined
+  secondKey.pcbClearance = undefined
+
+  const encoded = serializeCosmosConfig(encodeCosmosConfig(cosmosConf))
+  const decoded = decodeConfigIdk(encoded)
+  expect(decoded.chocRoyaleCornerThickness).toBeCloseTo(2.5, 6)
+  expect(decoded.chocRoyaleCornerExtraHeight).toBeCloseTo(0.75, 6)
+  expect(decoded.chocRoyalePcbClearance).toBeCloseTo(0.15, 6)
+  expect(decoded.clusters[0].clusters[0].keys[0].cornerThickness).toBeCloseTo(1.25, 6)
+  expect(decoded.clusters[0].clusters[0].keys[0].cornerExtraHeight).toBe(0)
+  expect(decoded.clusters[0].clusters[0].keys[0].pcbClearance).toBe(0)
+  expect(decoded.clusters[0].clusters[0].keys[1].cornerThickness).toBeUndefined()
+
+  const cuttle = fromCosmosConfig(decoded).right!
+  expect(cuttle.keys[0].type).toBe('choc-royale')
+  expect((cuttle.keys[0] as any).cornerThickness).toBeCloseTo(1.25, 6)
+  expect((cuttle.keys[0] as any).cornerExtraHeight).toBe(0)
+  expect((cuttle.keys[0] as any).pcbClearance).toBe(0)
+  expect((cuttle.keys[1] as any).cornerThickness).toBeCloseTo(2.5, 6)
+  expect((cuttle.keys[1] as any).cornerExtraHeight).toBeCloseTo(0.75, 6)
+  expect((cuttle.keys[1] as any).pcbClearance).toBeCloseTo(0.15, 6)
+
+  const code = toCode(decoded).replaceAll(': Key[]', '').replace(': Options', '')
+  const confFn = Function('Trsf', 'mirror', 'flipKeyLabels', code.replace('export default', 'return'))
+  const newConf = confFn(ETrsf, mirror, flipKeyLabels) as FullCuttleform
+  const secondCosmos = toFullCosmosConfig(newConf)
+  expect(secondCosmos.chocRoyaleCornerThickness).toBeCloseTo(2.5, 6)
+  expect(secondCosmos.chocRoyaleCornerExtraHeight).toBeCloseTo(0.75, 6)
+  expect(secondCosmos.chocRoyalePcbClearance).toBeCloseTo(0.15, 6)
+  expect(secondCosmos.clusters[0].clusters[0].keys[0].cornerThickness).toBeCloseTo(1.25, 6)
+  expect(secondCosmos.clusters[0].clusters[0].keys[0].cornerExtraHeight).toBe(0)
+  expect(secondCosmos.clusters[0].clusters[0].keys[0].pcbClearance).toBe(0)
+})
+
 // HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER
 // FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS HELPER FUNCTIONS
 // HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER FUNCTIONS  HELPER

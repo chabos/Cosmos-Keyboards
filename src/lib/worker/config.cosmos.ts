@@ -1,5 +1,6 @@
 import ETrsf, { Constant, fullMirrorETrsf, type MatrixOptions, mirror } from '$lib/worker/modeling/transformation-ext'
 // import { deserialize } from 'src/routes/beta/lib/serialize'
+import { DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT, DEFAULT_CHOC_ROYALE_CORNER_THICKNESS, DEFAULT_CHOC_ROYALE_PCB_CLEARANCE } from '$lib/geometry/chocRoyale'
 import { DEFAULT_LAYOUT, flippedKey } from '$lib/geometry/layouts'
 import { decodeVariant, encodeVariant, PART_INFO, socketSize } from '$lib/geometry/socketsParts'
 import type { ClusterName, ClusterType, Connector, Layout, PartVariant, ScrewFlags } from '$target/cosmosStructs'
@@ -69,6 +70,9 @@ export type CosmosKey = {
   sizeC?: number
   marginX?: number
   marginY?: number
+  cornerThickness?: number
+  cornerExtraHeight?: number
+  pcbClearance?: number
 }
 
 interface CosmosWristRestProps {
@@ -115,6 +119,9 @@ export type CosmosKeyboard =
     mirrorConnectors: boolean
     plate: Cuttleform['plate']
     layout: Layout
+    chocRoyaleCornerThickness: number
+    chocRoyaleCornerExtraHeight: number
+    chocRoyalePcbClearance: number
   }
   & ScrewFlags
 
@@ -160,7 +167,15 @@ export function sortClusters(clusters: CosmosCluster[]) {
   return clusters.sort((a, b) => val(a) - val(b))
 }
 
-function toCosmosClusters(keys: CuttleKey[], side: ClusterSide, globalProfile: Keycap['profile'], globalPartType: PartType, globalCurvature: Curvature, wrOriginInv: Trsf) {
+function toCosmosClusters(
+  keys: CuttleKey[],
+  side: ClusterSide,
+  globalProfile: Keycap['profile'],
+  globalPartType: PartType,
+  globalCurvature: Curvature,
+  wrOriginInv: Trsf,
+  globalChocRoyale: ReturnType<typeof dominantChocRoyale>,
+) {
   const clusters: CosmosCluster[] = []
 
   for (const [name, trsfGrp] of collectByClusterName(keys).entries()) {
@@ -230,6 +245,14 @@ function toCosmosClusters(keys: CuttleKey[], side: ClusterSide, globalProfile: K
         let margin = { x: undefined as number | undefined, y: undefined as number | undefined }
         if (colKey.type != 'blank') margin = { x: colKey.marginX, y: colKey.marginY }
 
+        const chocRoyale = colKey.type == 'choc-royale'
+          ? {
+            cornerThickness: diff(colKey.cornerThickness ?? DEFAULT_CHOC_ROYALE_CORNER_THICKNESS, globalChocRoyale.cornerThickness),
+            cornerExtraHeight: diff(colKey.cornerExtraHeight ?? DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT, globalChocRoyale.cornerExtraHeight),
+            pcbClearance: diff(colKey.pcbClearance ?? DEFAULT_CHOC_ROYALE_PCB_CLEARANCE, globalChocRoyale.pcbClearance),
+          }
+          : {}
+
         column.keys.push({
           partType: {
             type: diff(colKey.type, columnPartType.type),
@@ -248,6 +271,7 @@ function toCosmosClusters(keys: CuttleKey[], side: ClusterSide, globalProfile: K
           sizeC: size.sizeC,
           marginX: margin.x,
           marginY: margin.y,
+          ...chocRoyale,
           ...toPosRotation(trsf.Matrix4()),
         })
       }
@@ -299,6 +323,11 @@ export function toFullCosmosConfig(conf: FullCuttleform, flipLeft = false): Cosm
         globalCurvature: kbd.curvature,
         globalPartType: kbd.partType,
         globalProfile: kbd.profile,
+        globalChocRoyale: {
+          cornerThickness: kbd.chocRoyaleCornerThickness,
+          cornerExtraHeight: kbd.chocRoyaleCornerExtraHeight,
+          pcbClearance: kbd.chocRoyalePcbClearance,
+        },
       })
       kbd.clusters.push(...c.clusters)
       if (side == 'left') kbd.connectorLeftIndex = c.connectorLeftIndex
@@ -331,12 +360,14 @@ type ToCosmosConfigOpts = {
   globalCurvature: CosmosKeyboard['curvature']
   globalProfile: CosmosKeyboard['profile']
   globalPartType: Required<PartType>
+  globalChocRoyale?: ReturnType<typeof dominantChocRoyale>
 }
 
 export function toCosmosConfig(conf: Cuttleform, side: KeyboardSide, overrideWristRest: boolean, flipLeft = false, opts?: ToCosmosConfigOpts): CosmosKeyboard {
   const globalCurvature = opts?.globalCurvature ?? dominantCurvature(conf.keys, side == 'left' ? 'left' : 'right')
   const globalProfile = opts?.globalProfile ?? dominantProfile(conf.keys) ?? 'xda'
   const globalPartType = opts?.globalPartType ?? decodePartType(dominantPartType(conf.keys) ?? encodePartType({ type: 'mx-better', aspect: 1 }))
+  const globalChocRoyale = opts?.globalChocRoyale ?? dominantChocRoyale(conf.keys)
   const wrOrigin = new ETrsf(conf.wristRestOrigin.history).evaluate({ flat: false }, new Trsf())
   const wrOriginInv = overrideWristRest ? wrOrigin.inverted() : new Trsf()
   const flippedWrOriginInv = overrideWristRest ? fullMirrorETrsf(conf.wristRestOrigin).evaluate({ flat: false }).invert() : new Trsf()
@@ -372,6 +403,9 @@ export function toCosmosConfig(conf: Cuttleform, side: KeyboardSide, overrideWri
     connectorCenterIndex: side === 'center' ? conf.connectorIndex : -1,
     unibody: side == 'unibody',
     layout: DEFAULT_LAYOUT,
+    chocRoyaleCornerThickness: globalChocRoyale.cornerThickness,
+    chocRoyaleCornerExtraHeight: globalChocRoyale.cornerExtraHeight,
+    chocRoyalePcbClearance: globalChocRoyale.pcbClearance,
     wristRestProps: conf.wristRestRight
       ? {
         angle: conf.wristRestRight.angle,
@@ -396,11 +430,11 @@ export function toCosmosConfig(conf: Cuttleform, side: KeyboardSide, overrideWri
     wristRestPosition: overrideWristRest ? KEYBOARD_DEFAULTS.wristRestPosition! : encodeTuple(wrOrigin.xyz().map(t => Math.round(t * 10))),
     clusters: side == 'unibody'
       ? [
-        ...toCosmosClusters(filterUnibodySide(conf.keys, 'right'), 'right', globalProfile, globalPartType, globalCurvature, wrOriginInv),
-        ...toCosmosClusters(filterUnibodySide(conf.keys, 'left'), 'left', globalProfile, globalPartType, globalCurvature, flippedWrOriginInv),
-        ...toCosmosClusters(conf.keys.filter(k => k.cluster === 'center'), 'center', globalProfile, globalPartType, globalCurvature, wrOriginInv),
+        ...toCosmosClusters(filterUnibodySide(conf.keys, 'right'), 'right', globalProfile, globalPartType, globalCurvature, wrOriginInv, globalChocRoyale),
+        ...toCosmosClusters(filterUnibodySide(conf.keys, 'left'), 'left', globalProfile, globalPartType, globalCurvature, flippedWrOriginInv, globalChocRoyale),
+        ...toCosmosClusters(conf.keys.filter(k => k.cluster === 'center'), 'center', globalProfile, globalPartType, globalCurvature, wrOriginInv, globalChocRoyale),
       ]
-      : toCosmosClusters(conf.keys, side, globalProfile, globalPartType, globalCurvature, wrOriginInv),
+      : toCosmosClusters(conf.keys, side, globalProfile, globalPartType, globalCurvature, wrOriginInv, globalChocRoyale),
   }
   if (flipLeft && side == 'left') keyboard.clusters = keyboard.clusters.map(c => mirrorCluster(c, keyboard, false))
   sortClusters(keyboard.clusters)
@@ -558,6 +592,14 @@ export function toCuttleKey(c: CosmosKeyboard, cluster: CosmosCluster, col: Cosm
     cuttleKey.marginX = key.marginX
     cuttleKey.marginY = key.marginY
   }
+  if (cuttleKey.type == 'choc-royale') {
+    const ct = key.cornerThickness ?? c.chocRoyaleCornerThickness ?? DEFAULT_CHOC_ROYALE_CORNER_THICKNESS
+    const ceh = key.cornerExtraHeight ?? c.chocRoyaleCornerExtraHeight ?? DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT
+    const pc = key.pcbClearance ?? c.chocRoyalePcbClearance ?? DEFAULT_CHOC_ROYALE_PCB_CLEARANCE
+    if (ct !== DEFAULT_CHOC_ROYALE_CORNER_THICKNESS) cuttleKey.cornerThickness = ct
+    if (ceh !== DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT) cuttleKey.cornerExtraHeight = ceh
+    if (pc !== DEFAULT_CHOC_ROYALE_PCB_CLEARANCE) cuttleKey.pcbClearance = pc
+  }
   // @ts-ignore
   if (ROUND_PARTS.includes(cuttleKey.type)) cuttleKey.size = { sides: key.sizeB }
   return cuttleKey
@@ -691,6 +733,23 @@ function dominantPartType(keys: CuttleKey[]) {
   const types = new TallyMap<number>()
   keys.forEach(k => types.incr(encodePartType({ ...k, variant: k.variant ? encodeVariant(k.type, k.variant) : undefined })))
   return types.max()
+}
+
+function dominantChocRoyale(keys: CuttleKey[]) {
+  const ctMap = new TallyMap<number>()
+  const cehMap = new TallyMap<number>()
+  const pcMap = new TallyMap<number>()
+  for (const k of keys) {
+    if (k.type !== 'choc-royale') continue
+    ctMap.incr(k.cornerThickness ?? DEFAULT_CHOC_ROYALE_CORNER_THICKNESS)
+    cehMap.incr(k.cornerExtraHeight ?? DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT)
+    pcMap.incr(k.pcbClearance ?? DEFAULT_CHOC_ROYALE_PCB_CLEARANCE)
+  }
+  return {
+    cornerThickness: ctMap.max() ?? DEFAULT_CHOC_ROYALE_CORNER_THICKNESS,
+    cornerExtraHeight: cehMap.max() ?? DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT,
+    pcbClearance: pcMap.max() ?? DEFAULT_CHOC_ROYALE_PCB_CLEARANCE,
+  }
 }
 
 /** An ! in front of the stagger indicates it is in world frame, not column frame */

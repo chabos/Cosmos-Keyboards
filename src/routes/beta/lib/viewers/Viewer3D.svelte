@@ -190,6 +190,7 @@
       if ($selectMode == 'key') {
         key.partType.type = newType
         key.partType.variant = key.sizeA = key.sizeB = key.sizeC = undefined
+        key.cornerThickness = key.cornerExtraHeight = key.pcbClearance = undefined
         if (newType == 'blank') key.marginX = key.marginY = undefined
       }
       if ($selectMode == 'column') {
@@ -1227,6 +1228,56 @@
                 </div>
               {/if}
             </div>
+            {#if $clickedKey != null ? nthPartType($protoConfig, $clickedKey, 'key') == 'choc-royale' : $hoveredKey != null && nthPartType($protoConfig, $hoveredKey, 'key') == 'choc-royale'}
+              <div class="tab">
+                <div class="tabhead">Choc Royale</div>
+                <div class="px-2 py-1">
+                  <Field small name="Corner Thickness">
+                    {#if keyIsClicked}<DecimalInputInherit
+                        small
+                        noColor
+                        divisor={100}
+                        inherit={$protoConfig.chocRoyaleCornerThickness}
+                        bind:value={keyIsClicked.cornerThickness}
+                        on:change={updateProto}
+                      />
+                    {:else if keyIsHovered}<span class="fallback"
+                        >{keyIsHovered.cornerThickness ?? $protoConfig.chocRoyaleCornerThickness}</span
+                      >
+                    {:else}<span class="fallback">-</span>{/if}
+                  </Field>
+                  <Field small name="Extra Height">
+                    {#if keyIsClicked}<DecimalInputInherit
+                        small
+                        noColor
+                        divisor={100}
+                        inherit={$protoConfig.chocRoyaleCornerExtraHeight}
+                        bind:value={keyIsClicked.cornerExtraHeight}
+                        on:change={updateProto}
+                      />
+                    {:else if keyIsHovered}<span class="fallback"
+                        >{keyIsHovered.cornerExtraHeight ??
+                          $protoConfig.chocRoyaleCornerExtraHeight}</span
+                      >
+                    {:else}<span class="fallback">-</span>{/if}
+                  </Field>
+                  <Field small name="PCB Clearance">
+                    {#if keyIsClicked}<DecimalInputInherit
+                        small
+                        noColor
+                        divisor={100}
+                        inherit={$protoConfig.chocRoyalePcbClearance}
+                        bind:value={keyIsClicked.pcbClearance}
+                        on:change={updateProto}
+                      />
+                    {:else if keyIsHovered}<span class="fallback"
+                        >{keyIsHovered.pcbClearance ?? $protoConfig.chocRoyalePcbClearance}</span
+                      >
+                    {:else}<span class="fallback">-</span>{/if}
+                  </Field>
+                </div>
+              </div>
+            {/if}
             <div class="tab">
               <div class="tabhead">Key Position</div>
               <div class="px-2 py-1">

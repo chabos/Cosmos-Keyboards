@@ -292,11 +292,11 @@ export function* partIntersections(conf: Cuttleform, trsfs: Trsf[], side: Keyboa
   const tree = new Octree()
   for (let i = 0; i < trsfs.length; i++) {
     const key = conf.keys[i]
-    const skey = simpleTris(simplePartGeos(key.type, key.variant || {}), trsfs[i].Matrix4(), TriType.PART, i)
+    const skey = simpleTris(simplePartGeos(key.type, key.variant || {}, key), trsfs[i].Matrix4(), TriType.PART, i)
     for (const triangle of skey) {
       tree.addTriangle(triangle)
     }
-    const ssock = simpleTris(simpleSocketGeos(key.type, key.variant || {}), trsfs[i].Matrix4(), TriType.SOCKET, i)
+    const ssock = simpleTris(simpleSocketGeos(key.type, key.variant || {}, key), trsfs[i].Matrix4(), TriType.SOCKET, i)
     for (const triangle of ssock) {
       tree.addTriangle(triangle)
     }

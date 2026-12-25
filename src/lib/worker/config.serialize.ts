@@ -2,6 +2,7 @@
  * For now, the new serializationf format for Cosmos is kept in a separate file.
  */
 
+import { DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT, DEFAULT_CHOC_ROYALE_CORNER_THICKNESS, DEFAULT_CHOC_ROYALE_PCB_CLEARANCE } from '$lib/geometry/chocRoyale'
 import { BinaryReader, BinaryWriter } from '@protobuf-ts/runtime'
 import {
   type ClusterFlags,
@@ -268,6 +269,9 @@ const KEYBOARD_EXTRA_DEFAULTS: KeyboardExtra = {
   footIndices: [],
   footDiameter: 100,
   footHeight: 25,
+  chocRoyaleCornerThickness: Math.round(DEFAULT_CHOC_ROYALE_CORNER_THICKNESS * 100),
+  chocRoyaleCornerExtraHeight: Math.round(DEFAULT_CHOC_ROYALE_CORNER_EXTRA_HEIGHT * 100),
+  chocRoyalePcbClearance: Math.round(DEFAULT_CHOC_ROYALE_PCB_CLEARANCE * 100),
 }
 
 const TILT_DEFAULTS: TiltShell = {
@@ -487,6 +491,9 @@ export function decodeCosmosCluster(clusterA: Cluster): CosmosCluster {
             sizeC: typeof key.sizeC !== 'undefined' ? key.sizeC / 10 : undefined,
             marginX: typeof key.marginX !== 'undefined' ? key.marginX / 10 : undefined,
             marginY: typeof key.marginY !== 'undefined' ? key.marginY / 10 : undefined,
+            cornerThickness: typeof key.cornerThickness !== 'undefined' ? key.cornerThickness / 100 : undefined,
+            cornerExtraHeight: typeof key.cornerExtraHeight !== 'undefined' ? key.cornerExtraHeight / 100 : undefined,
+            pcbClearance: typeof key.pcbClearance !== 'undefined' ? key.pcbClearance / 100 : undefined,
           }
         }),
       }
@@ -552,6 +559,9 @@ export function decodeConfigIdk(b64: string): CosmosKeyboard {
       }
       : undefined,
     layout: decodeLayout(keeb.layoutId),
+    chocRoyaleCornerThickness: (keebExtra.chocRoyaleCornerThickness ?? KEYBOARD_EXTRA_DEFAULTS.chocRoyaleCornerThickness!) / 100,
+    chocRoyaleCornerExtraHeight: (keebExtra.chocRoyaleCornerExtraHeight ?? KEYBOARD_EXTRA_DEFAULTS.chocRoyaleCornerExtraHeight!) / 100,
+    chocRoyalePcbClearance: (keebExtra.chocRoyalePcbClearance ?? KEYBOARD_EXTRA_DEFAULTS.chocRoyalePcbClearance!) / 100,
   }
   return conf
 }
@@ -688,6 +698,9 @@ export function encodeCosmosCluster(clusterA: CosmosCluster): Cluster {
         sizeC: typeof key.sizeC != 'undefined' ? Math.round(key.sizeC * 10) : undefined,
         marginX: typeof key.marginX != 'undefined' ? Math.round(key.marginX * 10) : undefined,
         marginY: typeof key.marginY != 'undefined' ? Math.round(key.marginY * 10) : undefined,
+        cornerThickness: typeof key.cornerThickness != 'undefined' ? Math.round(key.cornerThickness * 100) : undefined,
+        cornerExtraHeight: typeof key.cornerExtraHeight != 'undefined' ? Math.round(key.cornerExtraHeight * 100) : undefined,
+        pcbClearance: typeof key.pcbClearance != 'undefined' ? Math.round(key.pcbClearance * 100) : undefined,
         letter: key.profile.letter && !shouldLegendGoInProfile(key.profile.letter) ? key.profile.letter : undefined,
       }
 
@@ -759,6 +772,9 @@ export function encodeCosmosConfig(conf: CosmosKeyboard): Keyboard {
       footIndices: conf.plate?.footIndices?.map(i => Math.round(i * 10) + 10) || [],
       footDiameter: conf.plate?.footDiameter ? Math.round(conf.plate.footDiameter * 10) : undefined,
       footHeight: conf.plate?.footHeight ? Math.round(conf.plate.footHeight * 10) : undefined,
+      chocRoyaleCornerThickness: Math.round(conf.chocRoyaleCornerThickness * 100),
+      chocRoyaleCornerExtraHeight: Math.round(conf.chocRoyaleCornerExtraHeight * 100),
+      chocRoyalePcbClearance: Math.round(conf.chocRoyalePcbClearance * 100),
     },
   }
 }

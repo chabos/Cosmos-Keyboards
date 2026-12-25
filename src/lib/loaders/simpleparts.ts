@@ -1,8 +1,9 @@
+import { chocRoyaleCornerBoxes, chocRoyaleRootBoxes } from '$lib/geometry/chocRoyale'
 import { PART_INFO } from '$lib/geometry/socketsParts'
 import type { CuttleKey } from '$lib/worker/config'
 import Trsf from '$lib/worker/modeling/transformation'
 import type { TrackballVariant } from '$target/cosmosStructs'
-import { BufferAttribute, BufferGeometry, CylinderGeometry, IcosahedronGeometry, Matrix4, Triangle, Vector3 } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, IcosahedronGeometry, Matrix4, Triangle, Vector3 } from 'three'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import sockets from '../../../target/sockets-simple.json'
 import { ITriangle, TriType } from './simplekeys'
@@ -16,7 +17,7 @@ function socket(name: keyof typeof sockets, flip = false, translateZ = 0) {
   return part
 }
 
-export function simplePartGeos(type: CuttleKey['type'], variant: Record<string, any>): BufferGeometry[] {
+export function simplePartGeos(type: CuttleKey['type'], variant: Record<string, any>, _key?: CuttleKey): BufferGeometry[] {
   const info = PART_INFO[type]
   const f = 'flipPart' in info && info.flipPart?.(variant)
   if (type == 'mx-pcb') return [socket('mx', f), socket('amoeba-king', f), socket('mx-hotswap', f, -0.65)]
@@ -28,6 +29,7 @@ export function simplePartGeos(type: CuttleKey['type'], variant: Record<string, 
   if (type == 'choc-v1-hotswap' || type == 'choc-v2-hotswap') return [socket('choc', f), socket('choc-hotswap', f)]
   if (type == 'choc-pumpkin') return [socket('choc', f), socket('mx-pumpkin', f, 2.6), socket('choc-hotswap', f, -0.5)]
   if (type == 'choc-v1-amoeba-hillside') return [socket('choc', f), socket('choc-amoeba', f)]
+  if (type == 'choc-royale') return [socket('choc', f), socket('choc-royale-pcb', f), socket('choc-hotswap', f, -0.4)]
   if (type.startsWith('mx') || type.startsWith('old-mx')) return [socket('mx', f)]
   if (type.startsWith('choc') || type.startsWith('old-choc')) return [socket('choc', f)]
   if (type == 'ec11') return [socket('ec11')]
@@ -43,10 +45,18 @@ export function simplePartGeos(type: CuttleKey['type'], variant: Record<string, 
   return []
 }
 
-export function simpleSocketGeos(type: CuttleKey['type'], variant: Record<string, any>): BufferGeometry[] {
+export function simpleSocketGeos(type: CuttleKey['type'], variant: Record<string, any>, key?: CuttleKey): BufferGeometry[] {
   const info = PART_INFO[type]
   const f = 'flipPart' in info && info.flipPart?.(variant)
   if (type == 'mx-pcb-plum') return [socket('socket-mx-plum', f)]
+  if (type == 'choc-royale') {
+    const params = { led: variant?.led, ...(key as any) }
+    return [...chocRoyaleRootBoxes(params), ...chocRoyaleCornerBoxes(params)].map(b =>
+      new BoxGeometry(b.xMax - b.xMin, b.yMax - b.yMin, b.zMax - b.zMin)
+        .translate((b.xMin + b.xMax) / 2, (b.yMin + b.yMax) / 2, (b.zMin + b.zMax) / 2)
+        .toNonIndexed()
+    )
+  }
   if (type == 'ec11') return [socket('socket-ec11', f)]
   if (type == 'joystick-ps2-40x45') return [socket('socket-ps2', f)]
   if (type == 'trackball') return trackballSocket(variant as TrackballVariant)

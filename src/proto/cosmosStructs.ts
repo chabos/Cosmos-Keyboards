@@ -30,6 +30,7 @@ enumeration('PART', {
   26: 'niz',
   31: 'choc-pumpkin',
   33: 'choc-v1-amoeba-hillside',
+  39: 'choc-royale',
 
   // You wouldn't put many of these on a keyboard.
   16: 'ec11',
@@ -277,6 +278,7 @@ for (const [part, info] of objEntries(PART_INFO)) {
   code += `export interface Cuttle${safeCaps(part)}Key extends CuttleBaseKey { type: '${part}', marginX?: number, marginY?: number,`
   if ('variants' in info) code += `variant: ${safeCaps(part)}Variant,`
   if (PART_INFO[part].keycap) code += 'keycap: IKeycap,'
+  if (part == 'choc-royale') code += 'cornerThickness?: number, cornerExtraHeight?: number, pcbClearance?: number,'
   if ('radiusX' in socketSize({ type: part, variant: {} } as any)) code += 'size?: { sides: number },'
   code += '}\n'
 }

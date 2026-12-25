@@ -2,6 +2,7 @@ import type { OpenCascadeInstance } from '$assets/replicad_single'
 import { fromGeometry, makeFlashy } from '$lib/loaders/geometry'
 import type { Cuttleform, CuttleKey } from '$lib/worker/config'
 import type { Assembly } from '$lib/worker/modeling/assembly'
+import { chocRoyaleSocket } from '$lib/worker/modeling/chocRoyale'
 import { filterObj, mapObjAsync, objKeys } from '$lib/worker/util'
 import type { TrackballVariant } from '$target/cosmosStructs'
 import { readFile, writeFile } from 'fs/promises'
@@ -220,6 +221,16 @@ async function main() {
   poolVariants('mx-pumpkin', plumMXWork, ledWork())
   poolVariants('mx-klavgen', ledWork(true))
   poolVariants('choc-pumpkin', ledWork(true))
+
+  const chocRoyaleCode = fileURLToPath(new URL('../lib/worker/modeling/chocRoyale.ts', import.meta.url))
+  const chocRoyaleGeoCode = fileURLToPath(new URL('../lib/geometry/chocRoyale.ts', import.meta.url))
+  const chocRoyaleVariants = allVariants('choc-royale')
+  const chocRoyaleOutputs = chocRoyaleVariants.map(v => variantFile('choc-royale', v))
+  pool.addIfModified('choc-royale socket', chocRoyaleOutputs, [chocRoyaleCode, chocRoyaleGeoCode, partsCode], async () => {
+    await Promise.all(
+      chocRoyaleVariants.map(v => writeModel(variantFile('choc-royale', v), chocRoyaleSocket({ led: v.led as 'North LED' | 'South LED' }))),
+    )
+  })
 
   const defaults = { spacing: 2.54, diameter: 0.9 }
   poolUC('rp2040-black-usb-c-aliexpress', {}, [
